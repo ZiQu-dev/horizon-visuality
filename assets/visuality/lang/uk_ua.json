@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Заряджені частинки увімкнені",
+  "visuality.setting.sparkle": "Іскристі частинки увімкнені",
+  "visuality.setting.soul": "Частинки душі увімкнені",
+  "visuality.setting.water_circles": "Кола на воді увімкнені",
+  "visuality.setting.water_colored": "Кольорові кола на воді",
+  "visuality.setting.water_density": "Щільність кіл на воді",
+  "visuality.setting.water_radius": "Радіус кіл на воді",
+  "visuality.setting.hit_particles": "Частинки ударів увімкнено",
+  "visuality.setting.shiny_armor": "Блискучу броню увімкнено",
+  "visuality.setting.shiny_blocks": "Блискучі блоки увімкнено"
+}

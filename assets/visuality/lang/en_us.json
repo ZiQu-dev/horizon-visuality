@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Charge Particle Enabled",
+  "visuality.setting.sparkle": "Sparkle Particle Enabled",
+  "visuality.setting.soul": "Soul Particle Enabled",
+  "visuality.setting.water_circles": "Water Circles Enabled",
+  "visuality.setting.water_colored": "Water Circles Colored",
+  "visuality.setting.water_density": "Water Circles Density",
+  "visuality.setting.water_radius": "Water Circles Radius",
+  "visuality.setting.hit_particles": "Hit Particles Enabled",
+  "visuality.setting.shiny_armor": "Shiny Armor Enabled",
+  "visuality.setting.shiny_blocks": "Shiny Blocks Enabled"
+}

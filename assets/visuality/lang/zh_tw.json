@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "啟用充能粒子效果",
+  "visuality.setting.sparkle": "啟用火花粒子效果",
+  "visuality.setting.soul": "啟用靈魂粒子效果",
+  "visuality.setting.water_circles": "啟用水圈圈",
+  "visuality.setting.water_colored": "水圈圈顏色",
+  "visuality.setting.water_density": "水圈圈密度",
+  "visuality.setting.water_radius": "水圈圈範圍",
+  "visuality.setting.hit_particles": "啟用擊中粒子效果",
+  "visuality.setting.shiny_armor": "啟用耀眼的裝備",
+  "visuality.setting.shiny_blocks": "啟用耀眼的方塊"
+}

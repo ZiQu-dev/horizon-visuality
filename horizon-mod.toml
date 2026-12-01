@@ -1,0 +1,76 @@
+id = "visuality"
+name = "Visuality"
+version = "0.1.0"
+description = "A port of PinkGoosik's Visuality: ore and armor sparkles, hit particles, charged creeper sparks, soul wisps and rain circles on water."
+authors = ["ZiQu-dev"]
+api = "0.2"
+side = "client"
+# The manifest format requires a value; the mod registers settings and particle keys.
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+# The newest commit of the temporary mirror, rdbtCVS/horizon (2026-11-30).
+horizon = "8c402229c92778294e2a729623355f8427372a3c"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+# A creeper's charge and a chicken's variant are synced data the API doesn't show.
+[[native.mixin]]
+id = "synced_data"
+target = "horizon_client::game::remote_mob_data::Game<'_>::remote_mob_data"
+kind = "HEAD"
+helper = "src/mixins/synced_data.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "id", ty = "i32", value = "id" },
+    { name = "values", ty = "&[(u8, i32, Value)]", value = "values" },
+]
+
+# Hears each runner of a tick: the player, iron golems and sprinting mobs. The three calls to
+# `sprint_particle` itself take a closure, which a mixin can't wrap.
+[[native.mixin]]
+id = "sprint_player"
+target = "horizon_client::game::client_ambient::Game<'_>::sprint_dust"
+kind = "MODIFY_ARG"
+selector = "runners.push"
+argument = 0
+ordinal = 0
+require = 3
+helper = "src/mixins/sprint.rs"
+bindings = [{ name = "runner", ty = "(Vec3, Vec3, Option<[i32; 3]>, f64, Option<usize>)", value = "$value" }]
+
+[[native.mixin]]
+id = "sprint_golem"
+target = "horizon_client::game::client_ambient::Game<'_>::sprint_dust"
+kind = "MODIFY_ARG"
+selector = "runners.push"
+argument = 0
+ordinal = 1
+require = 3
+helper = "src/mixins/sprint.rs"
+bindings = [{ name = "runner", ty = "(Vec3, Vec3, Option<[i32; 3]>, f64, Option<usize>)", value = "$value" }]
+
+[[native.mixin]]
+id = "sprint_mob"
+target = "horizon_client::game::client_ambient::Game<'_>::sprint_dust"
+kind = "MODIFY_ARG"
+selector = "runners.push"
+argument = 0
+ordinal = 2
+require = 3
+helper = "src/mixins/sprint.rs"
+bindings = [{ name = "runner", ty = "(Vec3, Vec3, Option<[i32; 3]>, f64, Option<usize>)", value = "$value" }]
+
+# Makes the queued full-bright sparkles, and reads the Particles setting.
+[[native.mixin]]
+id = "particles"
+target = "horizon_client::game::render_tick::Game<'_>::tick_particle_spawns"
+kind = "HEAD"
+helper = "src/mixins/particles.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.module]]
+id = "sparkle"
+file = "crates/horizon-client/src/game/interface/render_tick.rs"
+name = "visuality_sparkle"
+source = "src/game/sparkle.rs"

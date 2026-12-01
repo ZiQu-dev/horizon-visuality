@@ -1,0 +1,20 @@
+{
+  "textures": [
+    "visuality:cold_feather_r0",
+    "visuality:cold_feather_r1",
+    "visuality:cold_feather_r2",
+    "visuality:cold_feather_r3",
+    "visuality:cold_feather_r4",
+    "visuality:cold_feather_r5",
+    "visuality:cold_feather_r6",
+    "visuality:cold_feather_r7"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lifetime": 60
+  }
+}

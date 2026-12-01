@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Włączone cząstki ładunku",
+  "visuality.setting.sparkle": "Włączone cząstki iskier",
+  "visuality.setting.soul": "Włączone cząstki dusz",
+  "visuality.setting.water_circles": "Włączone kręgi wodne",
+  "visuality.setting.water_colored": "Kolor kręgów wodnych",
+  "visuality.setting.water_density": "Gęstość kręgów wodnych",
+  "visuality.setting.water_radius": "Promień kręgów wodnych",
+  "visuality.setting.hit_particles": "Włączone cząstki uderzenia",
+  "visuality.setting.shiny_armor": "Włączone świecące zbroje",
+  "visuality.setting.shiny_blocks": "Włączone świecące bloki"
+}

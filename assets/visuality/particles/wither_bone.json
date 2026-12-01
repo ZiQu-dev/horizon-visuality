@@ -1,0 +1,20 @@
+{
+  "textures": [
+    "visuality:wither_bone_r0",
+    "visuality:wither_bone_r1",
+    "visuality:wither_bone_r2",
+    "visuality:wither_bone_r3",
+    "visuality:wither_bone_r4",
+    "visuality:wither_bone_r5",
+    "visuality:wither_bone_r6",
+    "visuality:wither_bone_r7"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lifetime": 60
+  }
+}

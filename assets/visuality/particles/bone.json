@@ -1,0 +1,20 @@
+{
+  "textures": [
+    "visuality:bone_r0",
+    "visuality:bone_r1",
+    "visuality:bone_r2",
+    "visuality:bone_r3",
+    "visuality:bone_r4",
+    "visuality:bone_r5",
+    "visuality:bone_r6",
+    "visuality:bone_r7"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lifetime": 60
+  }
+}

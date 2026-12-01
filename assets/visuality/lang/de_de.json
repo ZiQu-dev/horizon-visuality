@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Ladungspartikel Aktiviert",
+  "visuality.setting.sparkle": "Funkelpartikel Aktiviert",
+  "visuality.setting.soul": "Seelenpartikel Aktiviert",
+  "visuality.setting.water_circles": "Wasserkreise Aktiviert",
+  "visuality.setting.water_colored": "Farbige Wasserkreise",
+  "visuality.setting.water_density": "Wasserkreisdichte",
+  "visuality.setting.water_radius": "Wasserkreisradius",
+  "visuality.setting.hit_particles": "Trefferpartikel Aktiviert",
+  "visuality.setting.shiny_armor": "Glänzende Rüstung Aktiviert",
+  "visuality.setting.shiny_blocks": "Glänzende Blöcke Aktiviert"
+}

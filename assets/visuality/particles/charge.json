@@ -1,0 +1,19 @@
+{
+  "textures": [
+    "visuality:charge_0",
+    "visuality:empty",
+    "visuality:charge_1",
+    "visuality:empty",
+    "visuality:charge_2",
+    "visuality:empty",
+    "visuality:charge_3"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lifetime": 11
+  }
+}

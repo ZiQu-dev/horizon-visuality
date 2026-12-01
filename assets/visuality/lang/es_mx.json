@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Partícula de Carga Activada",
+  "visuality.setting.sparkle": "Partícula de Destello Activada",
+  "visuality.setting.soul": "Partícula de Alma Activada",
+  "visuality.setting.water_circles": "Círculos en el Agua Activados",
+  "visuality.setting.water_colored": "Círculos en el Agua Coloreados",
+  "visuality.setting.water_density": "Densidad de los Círculos en el Agua",
+  "visuality.setting.water_radius": "Radio de los Círculos en el Agua",
+  "visuality.setting.hit_particles": "Partículas de Golpe Activadas",
+  "visuality.setting.shiny_armor": "Armadura Brillante Activada",
+  "visuality.setting.shiny_blocks": "Bloques Brillantes Activados"
+}

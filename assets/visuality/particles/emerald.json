@@ -1,0 +1,20 @@
+{
+  "textures": [
+    "visuality:emerald_r0",
+    "visuality:emerald_r1",
+    "visuality:emerald_r2",
+    "visuality:emerald_r3",
+    "visuality:emerald_r4",
+    "visuality:emerald_r5",
+    "visuality:emerald_r6",
+    "visuality:emerald_r7"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lifetime": 60
+  }
+}

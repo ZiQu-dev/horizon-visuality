@@ -1,0 +1,12 @@
+{
+  "visuality.setting.charge": "Частицы зарядов включены",
+  "visuality.setting.sparkle": "Частицы искр включены",
+  "visuality.setting.soul": "Частицы души включены",
+  "visuality.setting.water_circles": "Водные круги включены",
+  "visuality.setting.water_colored": "Круги на воде цветные",
+  "visuality.setting.water_density": "Плотность кругов на воде",
+  "visuality.setting.water_radius": "Радиус кругов на воде",
+  "visuality.setting.hit_particles": "Частицы удара включены",
+  "visuality.setting.shiny_armor": "Блестящая броня включена",
+  "visuality.setting.shiny_blocks": "Блестящие блоки включены"
+}
