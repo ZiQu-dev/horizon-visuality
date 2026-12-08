@@ -58,6 +58,8 @@ The client runs `tick_particle_spawns`. `tick_particles` is the server thread's 
 
 ## Checked
 
+0.1.2 changes only the icon and the version; everything below was run on 0.1.1's code, which is the same.
+
 2026-12-08, on Nightly `11cd443` built by the launcher from the registry package's sources, on a
 private `Xvfb`. Counts come from the engine's counter of particles made; sparkles aren't in it,
 so they were counted as near-white pixels over ten night frames against the same view without
