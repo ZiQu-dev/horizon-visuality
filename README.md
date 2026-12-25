@@ -61,7 +61,12 @@ The client runs `tick_particle_spawns`. `tick_particles` is the server thread's 
   `post-test`, a pack without terrain programs, and the native `golden_hour`.
 - In a window, the first click after the window gets focus is swallowed by the game itself.
 
+- The soul wisp shows the game's own soul sprites in their full colours, by name (0.2.1). The
+  original ships greyed, see-through copies of them, which a package may not hold.
+
 ## Checked
+
+0.2.1 changes only the wisp's sprites; sprinting and idle wisps were looked at in game again.
 
 0.2.0, 2026-12-25, on Nightly `ee172b7` (Minecraft 26.4.1), offscreen in single player:
 

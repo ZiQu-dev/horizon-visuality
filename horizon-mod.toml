@@ -1,6 +1,6 @@
 id = "visuality"
 name = "Visuality"
-version = "0.2.0"
+version = "0.2.1"
 description = "A port of PinkGoosik's Visuality: ore and armor sparkles, hit particles, slime blobs, charged creeper sparks, soul wisps and rain circles on water."
 authors = ["ZiQu-dev"]
 api = "0.2"
