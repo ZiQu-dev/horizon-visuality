@@ -1,15 +1,15 @@
 //! The effects, one function for each of the original's mixins and events.
-use crate::bridge::{self, Worn};
+use crate::bridge;
 use crate::config::Lists;
 use crate::game_reads::{
     BlockKind, Here, block_kind, item_matches, state_string, without_properties,
 };
 use crate::motion::{RING_FRAMES, Ring, Rng, hit_count, hit_height, light_factor, shade};
-use crate::particles::{CHARGE, SOUL};
-use mod_api::LightLayer;
+use crate::particles::{BLOB, CHARGE, SMALL_BLOB, SOUL};
 use mod_api::{
-    BlockState, CameraType, ClientHost, EntityRef, EquipmentSlot, Hand, Heightmap, HostBlockStates,
-    ItemStack, ParticleKey, ParticleOptions, RenderPipelineRef, Tag,
+    BiomePrecipitation, BlockState, CameraType, ClientHost, EntityRef, EquipmentSlot, Hand,
+    Heightmap, HostBlockStates, ItemStack, LevelRef, LightLayer, ParticleKey, ParticleOptions,
+    RenderPipelineRef, Tag,
 };
 use std::collections::HashMap;
 
@@ -30,6 +30,38 @@ const DEFAULT_WATER: u32 = 0x3F76E4;
 const HIT_COOLDOWN: u32 = 10;
 /// How far below a hit entity the floor is looked for.
 const FLOOR_SEARCH: i32 = 8;
+/// A sparkle farther than this from the camera is never drawn.
+const SPARKLE_RANGE: f64 = 32.0;
+/// How often the wearers of shiny armor are looked for, in ticks.
+const WEARERS_EVERY: u32 = 10;
+/// Vanilla particles a hit list may name besides the mod's own. A particle has to be asked
+/// for when the game starts, so these are the common ones that take no options.
+pub const VANILLA: [&str; 24] = [
+    "minecraft:angry_villager",
+    "minecraft:bubble_pop",
+    "minecraft:cloud",
+    "minecraft:crit",
+    "minecraft:damage_indicator",
+    "minecraft:electric_spark",
+    "minecraft:enchanted_hit",
+    "minecraft:end_rod",
+    "minecraft:flame",
+    "minecraft:happy_villager",
+    "minecraft:heart",
+    "minecraft:large_smoke",
+    "minecraft:lava",
+    "minecraft:note",
+    "minecraft:poof",
+    "minecraft:smoke",
+    "minecraft:snowflake",
+    "minecraft:soul",
+    "minecraft:soul_fire_flame",
+    "minecraft:splash",
+    "minecraft:totem_of_undying",
+    "minecraft:wax_on",
+    "minecraft:witch",
+    "minecraft:wax_off",
+];
 /// `instanceof Zombie`: whose babies don't sparkle.
 const ZOMBIES: [&str; 5] = [
     "minecraft:zombie",
@@ -42,7 +74,7 @@ const ZOMBIES: [&str; 5] = [
 #[derive(Clone, Copy)]
 pub struct Settings {
     pub charge: bool,
-    pub sparkle: bool,
+    pub slime: bool,
     pub soul: bool,
     pub water_circles: bool,
     pub water_colored: bool,
@@ -51,6 +83,13 @@ pub struct Settings {
     pub hit_particles: bool,
     pub shiny_armor: bool,
     pub shiny_blocks: bool,
+}
+
+/// An entity in shiny armor.
+pub struct Wearer {
+    entity: EntityRef,
+    /// The heights of its shiny pieces, feet first.
+    heights: Vec<f64>,
 }
 
 #[derive(Default)]
@@ -64,6 +103,9 @@ pub struct State {
     pub pipelines: [Option<RenderPipelineRef>; RING_FRAMES],
     /// Ticks until each hit entity throws particles again.
     pub hit_cooldowns: HashMap<u32, u32>,
+    pub wearers: Vec<Wearer>,
+    /// Ticks until the wearers are looked for again.
+    wearers_in: u32,
 }
 
 impl State {
@@ -76,8 +118,14 @@ impl State {
         let Some(&key) = self.keys.get(name) else {
             return;
         };
-        let seed = self.seed();
-        host.add_particle(&ParticleOptions::simple(key), at, [seed, floor, 0.0]);
+        // The mod's providers read a seed and the floor from the velocity; a vanilla
+        // particle would fly off with them.
+        let velocity = if name.starts_with("visuality:") {
+            [self.seed(), floor, 0.0]
+        } else {
+            [0.0; 3]
+        };
+        host.add_particle(&ParticleOptions::simple(key), at, velocity);
     }
 
     /// `SparkleParticle`: full-bright, so it goes through the game-side controller.
@@ -87,10 +135,10 @@ impl State {
         bridge::queue_sparkle(at, lifetime, size);
     }
 
-    /// The original's `Block.animateTick` and `AmethystClusterBlock.animateTick`, over our
+    /// The original's `Block.animateTick`, over our
     /// own samples of the blocks around the player.
     pub fn display_ticks(&mut self, host: &mut dyn ClientHost, here: &Here, on: Settings) {
-        if !(on.shiny_blocks || on.soul || on.sparkle) {
+        if !(on.shiny_blocks || on.soul) {
             return;
         }
         let Some(lists) = self.lists.take() else {
@@ -111,19 +159,10 @@ impl State {
                     continue;
                 }
                 let [x, y, z] = pos.map(f64::from);
-                if kind.amethyst_cluster && on.sparkle && self.rng.float() > 0.5 {
-                    let at = [
-                        x + self.rng.float(),
-                        y + self.rng.float(),
-                        z + self.rng.float(),
-                    ];
-                    self.sparkle(at);
-                }
                 let neighbour = |face: [i32; 3]| [0, 1, 2].map(|a| pos[a] + face[a]);
                 if kind.soul_base
                     && on.soul
-                    && state_string(&*host, level, neighbour([0, 1, 0]))
-                        .is_some_and(|s| s == "minecraft:air")
+                    && is_air(&*host, level, neighbour([0, 1, 0]))
                     && self.rng.float() > 0.995
                 {
                     let at = [x + self.rng.float(), y + 1.1, z + self.rng.float()];
@@ -175,6 +214,23 @@ impl State {
         }
     }
 
+    /// The original's `AbstractCubeMob.tick` redirect: a blob for each of the landing slime's
+    /// crumbs, which the mixin took.
+    pub fn slime_blobs(&mut self, host: &mut dyn ClientHost, here: &Here) {
+        for (size, at) in bridge::with(|s| std::mem::take(&mut s.blobs)) {
+            let (name, scale) = match size {
+                1 => (SMALL_BLOB, 1.0),
+                2 => (BLOB, 1.0),
+                _ => (BLOB, 2.0),
+            };
+            let Some(&key) = self.keys.get(name) else {
+                continue;
+            };
+            let velocity = [self.seed(), floor_below(host, here, at), scale];
+            host.add_particle(&ParticleOptions::simple(key), at, velocity);
+        }
+    }
+
     /// The original's `Creeper.tick` injection.
     pub fn charged_creepers(&mut self, host: &mut dyn ClientHost, on: Settings) {
         if !on.charge {
@@ -182,12 +238,15 @@ impl State {
         }
         let charged: Vec<u32> = bridge::with(|s| s.charged.iter().copied().collect());
         for id in charged {
-            let Some(at) = host.entity(id).and_then(|e| e.position(&*host)) else {
+            let Some(entity) = host.entity(id) else {
                 continue;
             };
-            if self.rng.int(20) != 0 {
+            if self.rng.int(20) != 0 || dead(&*host, entity) {
                 continue;
             }
+            let Some(at) = entity.position(&*host) else {
+                continue;
+            };
             let x = self.rng.float() * 2.0 - 1.0;
             let y = self.rng.float();
             let z = self.rng.float() * 2.0 - 1.0;
@@ -195,72 +254,79 @@ impl State {
         }
     }
 
-    /// The original's `LivingEntity.tick` injection: others as the mixin saw them, and this
-    /// player through the API, outside first person.
+    /// The original's `LivingEntity.tick` injection: mobs, players and armor stands.
     pub fn shiny_armor(&mut self, host: &mut dyn ClientHost, here: &Here, on: Settings) {
         if !on.shiny_armor {
+            self.wearers.clear();
             return;
         }
-        let mut wearers = bridge::with(|s| s.worn.clone());
-        if host.camera_type() != CameraType::FirstPerson
-            && let Some(living) = host.living(here.player.entity())
-        {
-            let worn = [
-                EquipmentSlot::Feet,
-                EquipmentSlot::Legs,
-                EquipmentSlot::Chest,
-                EquipmentSlot::Head,
-            ]
-            .map(|slot| {
-                let stack = living.equipment(&*host, slot)?;
-                Some(stack.item().id(&*host).to_string())
-            });
-            wearers.push((here.player.entity().id(), worn, false));
+        if self.wearers_in == 0 {
+            self.wearers_in = WEARERS_EVERY;
+            self.find_wearers(&*host, here);
         }
-        for wearer in wearers {
-            self.armor_sparkle(host, wearer);
+        self.wearers_in -= 1;
+        let own = here.player.entity();
+        let first_person = host.camera_type() == CameraType::FirstPerson;
+        for wearer in std::mem::take(&mut self.wearers) {
+            if !(first_person && wearer.entity == own) {
+                self.armor_sparkle(host, &wearer);
+            }
+            self.wearers.push(wearer);
         }
     }
 
-    fn armor_sparkle(&mut self, host: &mut dyn ClientHost, (id, worn, baby): Worn) {
+    fn find_wearers(&mut self, host: &dyn ClientHost, here: &Here) {
+        self.wearers.clear();
         let Some(lists) = self.lists.as_ref() else {
             return;
         };
-        let shiny = worn.map(|item| {
-            item.is_some_and(|item| {
-                item_matches(&*host, &lists.shiny_armor, &mut self.items, &item)
+        let min = here.position.map(|c| c - SPARKLE_RANGE);
+        let max = here.position.map(|c| c + SPARKLE_RANGE);
+        for entity in here.level.entities_in(host, min, max).unwrap_or_default() {
+            let Some(living) = host.client_living_snapshot(entity) else {
+                continue;
+            };
+            let Some(equipment) = living.equipment else {
+                continue;
+            };
+            let head = if entity.is_shift_key_down(host) == Some(true) {
+                1.65
+            } else {
+                1.85
+            };
+            let heights: Vec<f64> = [
+                (EquipmentSlot::Feet, 0.25),
+                (EquipmentSlot::Legs, 0.65),
+                (EquipmentSlot::Chest, 1.1),
+                (EquipmentSlot::Head, head),
+            ]
+            .into_iter()
+            .filter_map(|(slot, height)| {
+                let index = EquipmentSlot::ALL.iter().position(|s| *s == slot)?;
+                let item = equipment[index].as_ref()?.item().id(host).to_string();
+                item_matches(host, &lists.shiny_armor, &mut self.items, &item).then_some(height)
             })
-        });
-        if !shiny.contains(&true) {
-            return;
-        }
-        let Some(entity) = host.entity(id) else {
-            return;
-        };
-        if baby {
-            let kind = entity
-                .kind(&*host)
-                .map(|k| k.id(&*host))
-                .unwrap_or_default();
-            if ZOMBIES.contains(&kind.as_str()) {
-                return;
-            }
-        }
-        let head = if entity.is_shift_key_down(&*host) == Some(true) {
-            1.65
-        } else {
-            1.85
-        };
-        let heights: Vec<f64> = shiny
-            .iter()
-            .zip([0.25, 0.65, 1.1, head])
-            .filter_map(|(shiny, height)| shiny.then_some(height))
             .collect();
-        let height = heights[self.rng.int(heights.len() as i32) as usize];
-        if self.rng.int(20 - heights.len() as i32 * 2) != 0 {
+            if heights.is_empty() {
+                continue;
+            }
+            if living.baby == Some(true) {
+                let kind = living.kind.map(|k| k.id(host)).unwrap_or_default();
+                if ZOMBIES.contains(&kind.as_str()) {
+                    continue;
+                }
+            }
+            self.wearers.push(Wearer { entity, heights });
+        }
+    }
+
+    fn armor_sparkle(&mut self, host: &mut dyn ClientHost, wearer: &Wearer) {
+        let count = wearer.heights.len() as i32;
+        let height = wearer.heights[self.rng.int(count) as usize];
+        if self.rng.int(20 - count * 2) != 0 || dead(&*host, wearer.entity) {
             return;
         }
-        let Some(at) = entity.position(&*host) else {
+        let Some(at) = wearer.entity.position(&*host) else {
             return;
         };
         let x = self.rng.float() - 0.5;
@@ -276,7 +342,14 @@ impl State {
         if self.hit_cooldowns.contains_key(&id) {
             return;
         }
-        let Some(kind) = victim.kind(&*host).map(|k| k.id(&*host)) else {
+        // Only a living entity that is still alive, as `isAlive` asks.
+        let Some(living) = host.client_living_snapshot(victim) else {
+            return;
+        };
+        if living.alive == Some(false) {
+            return;
+        }
+        let Some(kind) = living.kind.map(|k| k.id(&*host)) else {
             return;
         };
         let wanted: Vec<String> = match self.lists.as_ref() {
@@ -334,13 +407,9 @@ impl State {
         if underwater.is_some_and(|fluid| fluid.ends_with("water")) {
             return;
         }
-        let block = here.position.map(|c| c.floor() as i32);
-        // `Biome.getPrecipitationAt` is rain, and the biome is warm enough for it.
-        let rains = level
-            .client_biome(host, block)
-            .and_then(|biome| level.biome_properties(host, &biome))
-            .is_some_and(|p| p.has_precipitation && p.temperature >= 0.15);
-        if !rains {
+        // `Biome.getPrecipitationAt`, which snows high up in a warm biome.
+        let rains = |at| level.precipitation_at(host, at) == Some(BiomePrecipitation::Rain);
+        if !rains(here.position.map(|c| c.floor() as i32)) {
             return;
         }
         let attempts = self.rng.int(on.water_density) + on.water_density / 2 + 1;
@@ -361,12 +430,15 @@ impl State {
             if self.rings.len() >= MAX_RINGS {
                 break;
             }
+            if !rains([x, y, z]) {
+                continue;
+            }
             // A full amount of water: a source, or falling water.
             let full = state_string(host, level, [x, y - 1, z]).is_some_and(|s| {
                 without_properties(&s) == "minecraft:water"
                     && (s.ends_with("[level=0]") || s.ends_with("[level=8]"))
             });
-            if !full || state_string(host, level, [x, y, z]).is_none_or(|s| s != "minecraft:air") {
+            if !full || !is_air(host, level, [x, y, z]) {
                 continue;
             }
             let center = [
@@ -399,6 +471,20 @@ impl State {
             });
         }
     }
+}
+
+/// `BlockState.isAir`, which cave air answers too.
+fn is_air(host: &dyn ClientHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    level
+        .block_state(host, pos)
+        .and_then(|state| host.block_states().is_air(state))
+        == Some(true)
+}
+
+/// Known to be dying. An entity the client knows nothing of isn't.
+fn dead(host: &dyn ClientHost, entity: EntityRef) -> bool {
+    host.client_living_snapshot(entity)
+        .is_some_and(|living| living.alive == Some(false))
 }
 
 /// The floor under `feet`, which a falling particle can't find itself.

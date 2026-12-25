@@ -7,23 +7,21 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 /// A bound on every queue, for ticks that run while nothing drains it.
 const QUEUE: usize = 512;
 
-/// What a mob or another player wears: its id, the item ids on its feet, legs, chest and
-/// head, and whether it is a baby.
-pub type Worn = (u32, [Option<String>; 4], bool);
-
 #[derive(Default)]
 pub(crate) struct Shared {
-    pub worn: Vec<Worn>,
     pub charged: HashSet<u32>,
     /// Chickens whose variant the server sent: the variant's id.
     pub chickens: HashMap<u32, String>,
     pub sprints: Vec<[f64; 3]>,
+    /// A landing slime's size, and where one of its crumbs would be.
+    pub blobs: Vec<(i32, [f64; 3])>,
     /// Position, lifetime and size.
     pub sparkles: Vec<([f64; 3], i32, f32)>,
 }
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 static MINIMAL: AtomicBool = AtomicBool::new(false);
+static SLIME: AtomicBool = AtomicBool::new(true);
 
 fn lock() -> MutexGuard<'static, Option<Shared>> {
     SHARED.lock().unwrap_or_else(PoisonError::into_inner)
@@ -56,9 +54,21 @@ pub fn sprint_particle(feet: [f64; 3]) {
     });
 }
 
-/// The armored entities near the camera this tick.
-pub fn worn_armor(worn: Vec<Worn>) {
-    with(|s| s.worn = worn);
+pub fn slime_blob(size: i32, at: [f64; 3]) {
+    with(|s| {
+        if s.blobs.len() < QUEUE {
+            s.blobs.push((size, at));
+        }
+    });
+}
+
+/// Whether blobs replace a slime's crumbs.
+pub fn slime_blobs() -> bool {
+    SLIME.load(Ordering::Relaxed)
+}
+
+pub(crate) fn slime_setting(on: bool) {
+    SLIME.store(on, Ordering::Relaxed);
 }
 
 /// Whether the Particles setting is Minimal.

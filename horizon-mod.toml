@@ -1,7 +1,7 @@
 id = "visuality"
 name = "Visuality"
-version = "0.1.2"
-description = "A port of PinkGoosik's Visuality: ore and armor sparkles, hit particles, charged creeper sparks, soul wisps and rain circles on water."
+version = "0.2.0"
+description = "A port of PinkGoosik's Visuality: ore and armor sparkles, hit particles, slime blobs, charged creeper sparks, soul wisps and rain circles on water."
 authors = ["ZiQu-dev"]
 api = "0.2"
 side = "client"
@@ -9,10 +9,10 @@ side = "client"
 capabilities = ["registries"]
 
 [native]
-game = "26.3"
-# Nightly 2026-12-06 (11cd443), the newest release with a signed SDK.
-horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
-mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+game = "26.4.1"
+# Nightly 2026-12-24 (ee172b7), the newest release with a signed SDK.
+horizon = "ee172b7b26ebc080a62d0914363e5e3c4de68c84"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 # A creeper's charge and a chicken's variant are synced data the API doesn't show.
 [[native.mixin]]
@@ -60,6 +60,17 @@ ordinal = 2
 require = 3
 helper = "src/mixins/sprint.rs"
 bindings = [{ name = "runner", ty = "(Vec3, Vec3, Option<[i32; 3]>, f64, Option<usize>)", value = "$value" }]
+
+# Takes the crumbs a landing slime makes, for the blobs that replace them.
+[[native.mixin]]
+id = "slime"
+target = "horizon_client::game::creatures::Game<'_>::handle_mob_events_reusable"
+kind = "HEAD"
+helper = "src/mixins/slime.rs"
+bindings = [
+    { name = "game", ty = "&Game<'_>", value = "&*self" },
+    { name = "events", ty = "&mut Vec<::horizon_client::mobs::MobEvent>", value = "events" },
+]
 
 # Makes the queued full-bright sparkles, and reads the Particles setting.
 [[native.mixin]]

@@ -1,12 +1,12 @@
 # Visuality for Horizon
 
 A native-mod port of [Visuality](https://github.com/PinkGoosik/visuality) by PinkGoosik (MIT),
-for Minecraft 26.3. Client-side only: the server needs nothing. Credits: `NOTICE.md`.
+for Minecraft 26.4.1, following Visuality 0.8.0. Client-side only: the server needs nothing. Credits: `NOTICE.md`.
 
 ## Build requirement
 
-Pinned to Horizon Nightly 2026-12-06 (`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), which has a signed
-Mod SDK, and horizon-mixins `e59da90`. `cargo horizon-mod build` and the launcher build it from the
+Pinned to Horizon Nightly 2026-12-24 (`ee172b7b26ebc080a62d0914363e5e3c4de68c84`), which has a signed
+Mod SDK, and horizon-mixins `4b21053`. `cargo horizon-mod build` and the launcher build it from the
 registry package as they are. Each new Nightly needs a rebuild.
 
 ## Effects
@@ -16,18 +16,22 @@ registry package as they are. Each new Nightly needs a rebuild.
 | Sparkles on gold, diamond and emerald ores and amethyst clusters (full-bright) | `effects.rs`, `game/sparkle.rs` |
 | Soul wisps on soul sand and soul soil, idle and while sprinting | `effects.rs`, `mixins/sprint.rs` |
 | Sparks on charged creepers | `effects.rs`, `mixins/synced_data.rs` |
-| Sparkles on shiny armor: mobs, players, yourself outside first person | `effects.rs`, `mixins/particles.rs` |
+| Sparkles on shiny armor: mobs, players, yourself outside first person | `effects.rs` |
 | Bones, wither bones, emeralds and three kinds of feather on your hits | `effects.rs`, `particles.rs` |
+| Blobs instead of slime ball crumbs where a slime lands | `effects.rs`, `particles.rs`, `mixins/slime.rs` |
 | Rain circles on water, in the biome's water colour | `effects.rs`, `shaders/pipeline/water_circle.wgsl` |
 
-The original's slime blobs are switched off in its own source, so they aren't ported.
+The original's 0.8.0 took the sparkle switch out of its settings; so does the port. Amethyst
+clusters are now an entry of the shiny blocks list.
 
 ## Settings
 
 Switches and the water circles' density and radius: Options > Mods > Visuality > Config.
 The three lists (hit particles, shiny armor, shiny blocks) are a text file the mod writes on
 first start: `horizon-mod-data/visuality/lists.txt` in the game folder. Rejoin the world after
-editing it.
+editing it. A hit can throw the mod's particles or one of 24 vanilla ones (`VANILLA` in
+`effects.rs`). An unedited file from
+0.1.2 is replaced by the new defaults; an edited one is left alone.
 
 ## Mixins
 
@@ -38,17 +42,18 @@ every pin change.
 |---|---|
 | `remote_mob_data` (HEAD) | A creeper's charge and a chicken's variant |
 | `sprint_dust`, three `runners.push` calls (MODIFY_ARG) | Who sprints. `sprint_particle` takes a closure, which can't be hooked |
-| `tick_particle_spawns` (HEAD) | Full-bright sparkles, others' armor (a client `LivingEntity` is only its own player), the Particles setting |
+| `handle_mob_events_reusable` (HEAD) | Where a landing slime makes its crumbs |
+| `tick_particle_spawns` (HEAD) | Full-bright sparkles and the Particles setting |
 
 The client runs `tick_particle_spawns`. `tick_particles` is the server thread's path.
 
 ## Differences from the original
 
-- Falling particles turn in eight fixed steps. They stop at a floor height found when they
-  spawn and don't collide with anything else. Soul wisps don't collide.
+- Falling particles have eight fixed turns, and a feather turns in the air in steps of 11
+  degrees. They and the slime blobs stop at a floor height found when they spawn and don't
+  collide with anything else. Soul wisps don't collide.
 - Display ticks are the mod's own 1,334 samples a tick, with its own random stream.
 - The rabbit's hop crumb makes no soul wisp.
-- Whether rain falls is judged by the biome's temperature, ignoring height.
 - Water circles are unlit pipeline quads. They are shaded by the light where they appear, an
   approximation of vanilla's lightmap.
 - Under a `shaders/` pack with its own terrain programs (Horizon's `terrain-test` fixture) the
@@ -58,9 +63,22 @@ The client runs `tick_particle_spawns`. `tick_particles` is the server thread's 
 
 ## Checked
 
-0.1.2 changes only the icon and the version; everything below was run on 0.1.1's code, which is the same.
+0.2.0, 2026-12-25, on Nightly `ee172b7` (Minecraft 26.4.1), offscreen in single player:
 
-2026-12-08, on Nightly `11cd443` built by the launcher from the registry package's sources, on a
+- `rustc --test` on `src/motion.rs` (6 tests) and `src/config.rs` (2 tests).
+- Slime blobs: 17, 34, 50 and 67 for sizes 1 to 4. With the switch off, 34 vanilla crumbs for
+  size 2. Magma cubes keep their flames.
+- Hits with a diamond sword: 4 particles each for a skeleton, chicken, villager and zombie
+  villager, 4 hearts for a cow with `minecraft:cow/minecraft:heart` in the list, none for a
+  zombie. All three kinds of feather.
+- Sparkles on amethyst clusters, and on an armor stand and a zombie in armor. Charged creeper
+  sparks, idle and sprinting soul wisps.
+- Water circles where it rains, none where the same biome snows higher up.
+- An unedited 0.1.2 `lists.txt` was replaced by the new defaults.
+
+Not run again on 0.2.0: windowed play, shader packs, a guest on another host, tick time, F3+T.
+
+0.1.1, 2026-12-08, on Nightly `11cd443` built by the launcher from the registry package's sources, on a
 private `Xvfb`. Counts come from the engine's counter of particles made; sparkles aren't in it,
 so they were counted as near-white pixels over ten night frames against the same view without
 them.

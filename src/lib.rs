@@ -23,7 +23,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const SWITCHES: [&str; 8] = [
     "charge",
-    "sparkle",
+    "slime",
     "soul",
     "water_circles",
     "water_colored",
@@ -50,7 +50,7 @@ fn settings(host: &dyn ClientHost) -> Settings {
     };
     Settings {
         charge: on("charge"),
-        sparkle: on("sparkle"),
+        slime: on("slime"),
         soul: on("soul"),
         water_circles: on("water_circles"),
         water_colored: on("water_colored"),
@@ -69,7 +69,16 @@ fn lists_text(host: &dyn ClientHost) -> String {
         return config::DEFAULT_FILE.to_owned();
     };
     match host.data_files().read(&path) {
-        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            if !config::is_old_default(&text) {
+                return text;
+            }
+            let _ = host
+                .data_files()
+                .write(&path, config::DEFAULT_FILE.as_bytes());
+            config::DEFAULT_FILE.to_owned()
+        }
         Err(error) => {
             if matches!(error, ConfigFileError::NotFound) {
                 // Failing to write only means there is no file to edit.
@@ -107,6 +116,7 @@ impl Mod {
         state.items.clear();
         state.rings.clear();
         state.hit_cooldowns.clear();
+        state.wearers.clear();
     }
 }
 
@@ -125,7 +135,13 @@ impl Hooks for Mod {
         let names = particles::FALLING
             .map(|(name, _)| name)
             .into_iter()
-            .chain([particles::SOUL, particles::CHARGE]);
+            .chain([
+                particles::SOUL,
+                particles::CHARGE,
+                particles::BLOB,
+                particles::SMALL_BLOB,
+            ])
+            .chain(effects::VANILLA);
         for name in names {
             let key = r.particle_key(name);
             state.keys.insert(name, key);
@@ -209,6 +225,8 @@ impl Hooks for Mod {
         });
         state.display_ticks(host, &here, on);
         state.sprint_souls(host, &here, on);
+        bridge::slime_setting(on.slime);
+        state.slime_blobs(host, &here);
         state.charged_creepers(host, on);
         state.shiny_armor(host, &here, on);
         state.rain(&*host, &here, on);

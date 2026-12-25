@@ -9,12 +9,16 @@ pub const DEFAULT_FILE: &str = "\
 
 [hit_particles]
 # entity/particle
+# The particle is one of visuality: bone, wither_bone, emerald, feather,
+# cold_feather, warm_feather, soul, charge; or a vanilla one, such as heart, crit, cloud,
+# smoke, flame, note, witch, end_rod, happy_villager or damage_indicator.
 minecraft:skeleton/visuality:bone
 minecraft:skeleton_horse/visuality:bone
 minecraft:stray/visuality:bone
 minecraft:wither_skeleton/visuality:wither_bone
 minecraft:chicken/visuality:feather
 minecraft:villager/visuality:emerald
+minecraft:zombie_villager/visuality:emerald
 
 [shiny_armor]
 # An item id, or #tag
@@ -32,7 +36,30 @@ minecraft:diamond_boots
 #minecraft:gold_ores
 #minecraft:diamond_ores
 #minecraft:emerald_ores
+minecraft:amethyst_cluster
 ";
+
+/// What 0.1.2's file lacks: the original's 0.8.0 entries and the particle comment.
+const PARTICLE_HELP: &str = "\
+# The particle is one of visuality: bone, wither_bone, emerald, feather,
+# cold_feather, warm_feather, soul, charge; or a vanilla one, such as heart, crit, cloud,
+# smoke, flame, note, witch, end_rod, happy_villager or damage_indicator.
+";
+const SINCE_0_1_2: [&str; 3] = [
+    "minecraft:zombie_villager/visuality:emerald\n",
+    "minecraft:amethyst_cluster\n",
+    PARTICLE_HELP,
+];
+
+/// Whether `text` is the file 0.1.2 wrote, never edited: it can be replaced by the new one.
+pub fn is_old_default(text: &str) -> bool {
+    let old = SINCE_0_1_2
+        .iter()
+        .fold(DEFAULT_FILE.to_owned(), |file, added| {
+            file.replace(added, "")
+        });
+    text == old
+}
 
 /// An item or block entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,7 +133,7 @@ mod tests {
     #[test]
     fn the_default_file_holds_the_original_defaults_and_comments_are_skipped() {
         let lists = parse(DEFAULT_FILE);
-        assert_eq!(lists.hit_particles.len(), 6);
+        assert_eq!(lists.hit_particles.len(), 7);
         assert_eq!(
             lists.hit_particles[3],
             (
@@ -115,10 +142,20 @@ mod tests {
             )
         );
         assert_eq!(lists.shiny_armor.len(), 8);
-        assert_eq!(
-            lists.shiny_blocks,
-            ["gold_ores", "diamond_ores", "emerald_ores"]
-                .map(|t| Entry::Tag(format!("minecraft:{t}")))
-        );
+        let mut blocks = ["gold_ores", "diamond_ores", "emerald_ores"]
+            .map(|t| Entry::Tag(format!("minecraft:{t}")))
+            .to_vec();
+        blocks.push(Entry::Id("minecraft:amethyst_cluster".to_owned()));
+        assert_eq!(lists.shiny_blocks, blocks);
+    }
+
+    #[test]
+    fn only_an_unedited_0_1_2_file_is_replaced() {
+        let old = include_str!("../tests/lists-0.1.2.txt");
+        assert!(is_old_default(old));
+        assert!(!is_old_default(DEFAULT_FILE));
+        assert!(!is_old_default(
+            &old.replace("minecraft:golden_boots\n", "")
+        ));
     }
 }

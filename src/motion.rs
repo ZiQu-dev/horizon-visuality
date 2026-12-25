@@ -43,8 +43,6 @@ impl Rng {
     }
 }
 
-/// The turns of a falling sprite, standing in for the original's random roll.
-pub const TURNS: i32 = 8;
 /// The falling sprites sit on a canvas this much wider than the original art.
 const CANVAS: f32 = 1.5;
 /// How high above the floor a resting particle's centre sits.
@@ -62,9 +60,17 @@ impl Falling {
     pub fn size(self, rng: &mut Rng) -> f32 {
         let scale = match self {
             Self::Solid => 1.1,
-            Self::Feather => 0.7,
+            Self::Feather => 0.85,
         } + rng.int(6) as f32 / 10.0;
         rng.quad_size(scale) * CANVAS
+    }
+
+    /// The sprite's turns, standing in for the original's roll: a feather's go on in the air.
+    pub fn turns(self) -> i32 {
+        match self {
+            Self::Solid => 8,
+            Self::Feather => 32,
+        }
     }
 
     fn pull(self, age: i32) -> f64 {
@@ -111,6 +117,60 @@ pub fn fall_tick(body: Body, kind: Falling, age: i32, floor: f64, rng: &mut Rng)
         next.grounded = true;
     }
     next
+}
+
+/// `FeatherParticle`'s roll after `ticks` in the air, as one of its turns.
+pub fn feather_turn(start: i32, clockwise: bool, ticks: i32) -> u32 {
+    let turns = Falling::Feather.turns();
+    let turned = f64::from(ticks) * 0.03 / std::f64::consts::TAU * f64::from(turns);
+    let turned = turned.round() as i32 * if clockwise { 1 } else { -1 };
+    (start + turned).rem_euclid(turns) as u32
+}
+
+/// How a slime blob moves on: `SlimeParticle` floats up 0.1 a tick once its fall is stopped
+/// dead by the floor it started on, and rests if it fell onto one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blob {
+    Falling,
+    Resting,
+    Rising,
+}
+
+/// `SlimeParticle`'s starting velocity: a tenth of the vanilla one.
+pub fn blob_velocity(rng: &mut Rng) -> [f64; 3] {
+    let mut v: [f64; 3] = std::array::from_fn(|_| (rng.float() * 2.0 - 1.0) * 0.4);
+    let speed = (rng.float() + rng.float() + 1.0) * 0.15;
+    let length = v.iter().map(|c| c * c).sum::<f64>().sqrt().max(1.0e-9);
+    v = v.map(|c| c / length * speed * 0.4);
+    v[1] += 0.1;
+    v.map(|c| c * 0.1)
+}
+
+pub fn blob_tick(body: Body, blob: Blob, floor: f64) -> (Body, Blob) {
+    let mut next = body;
+    match blob {
+        Blob::Resting => return (next, blob),
+        Blob::Rising => {
+            next.position[1] += 0.1;
+            return (next, blob);
+        }
+        Blob::Falling => {}
+    }
+    next.velocity[1] -= 0.04;
+    let start = body.position[1];
+    if next.velocity[1] < 0.0 && start + next.velocity[1] < floor {
+        let on_floor = start - floor < 1.0e-5;
+        next.position[1] = start + 0.1;
+        next.velocity = [0.0; 3];
+        let after = if on_floor {
+            Blob::Rising
+        } else {
+            Blob::Resting
+        };
+        return (next, after);
+    }
+    advance(&mut next, 0.98);
+    (next, blob)
 }
 
 /// `SoulParticle`'s starting velocity.
@@ -233,6 +293,32 @@ mod tests {
             assert!(body.grounded);
             assert_eq!(body.position[1], 64.0 + REST);
         }
+    }
+
+    #[test]
+    fn a_blob_on_the_floor_floats_up_and_one_above_it_falls_and_rests() {
+        let start = |y| Body {
+            position: [0.0, y, 0.0],
+            velocity: blob_velocity(&mut Rng::new(3)),
+            grounded: false,
+        };
+        let run = |y| {
+            (0..10).fold((start(y), Blob::Falling), |(body, blob), _| {
+                blob_tick(body, blob, 64.0)
+            })
+        };
+        let (body, blob) = run(64.0);
+        assert_eq!(blob, Blob::Rising);
+        assert!((body.position[1] - 65.0).abs() < 1.0e-9);
+        let (body, blob) = run(64.5);
+        assert_eq!(blob, Blob::Resting);
+        assert!((64.0..64.3).contains(&body.position[1]));
+    }
+
+    #[test]
+    fn a_feather_turns_an_eighth_of_a_circle_in_26_ticks_either_way() {
+        assert_eq!(feather_turn(0, true, 26), 4);
+        assert_eq!(feather_turn(0, false, 26), 28);
     }
 
     #[test]

@@ -39,12 +39,11 @@ pub fn without_properties(state: &str) -> &str {
 pub struct BlockKind {
     pub shiny: bool,
     pub soul_base: bool,
-    pub amethyst_cluster: bool,
 }
 
 impl BlockKind {
     pub fn any(self) -> bool {
-        self.shiny || self.soul_base || self.amethyst_cluster
+        self.shiny || self.soul_base
     }
 }
 
@@ -77,8 +76,6 @@ pub fn block_kind(
             Entry::Tag(tag) => tagged(tag),
         }),
         soul_base: tagged(SOUL_TAG),
-        // The one cluster taller than 5 pixels; the three buds are not.
-        amethyst_cluster: name == "minecraft:amethyst_cluster",
     };
     if known {
         cache.insert(state, kind);
